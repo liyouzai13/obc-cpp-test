@@ -1,0 +1,30 @@
+
+name: Build Cpp Binary
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deps
+        run: sudo apt-get update && sudo apt-get install -y cmake build-essential ninja-build
+      - name: Configure and build
+        run: |
+          set -e
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -G Ninja || cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+      - name: Pick binary
+        run: |
+          set -e
+          BIN=$(find build -type f -executable ! -name '*.so*' ! -name '*.a' -printf '%s %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+          if [ -z "$BIN" ]; then echo 'no executable produced'; exit 1; fi
+          echo "picked=$BIN"
+          cp "$BIN" "$GITHUB_WORKSPACE/app"
+          ls -lh "$GITHUB_WORKSPACE/app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-bin
+          path: app
+          retention-days: 7
